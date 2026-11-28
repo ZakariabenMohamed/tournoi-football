@@ -1,0 +1,260 @@
+openapi: 3.0.3
+info:
+  title: Tournoi de football inter-facultés
+  version: 1.0.0
+paths:
+  /poules/{poule}/classement:
+    get:
+      summary: Consulter le classement d'une poule (US-01)
+      parameters:
+        - name: poule
+          in: path
+          required: true
+          description: Numéro de la poule (il y a 3 poules, RM-02)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 3
+            example: 1
+      responses:
+        "200":
+          description: Classement de la poule, du 1er au 4e rang
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LigneClassement"
+              example:
+                - rang: 1
+                  equipe: A
+                  joues: 1
+                  points: 3
+                  buts_pour: 3
+                  buts_contre: 0
+                  difference: 3
+                  forfaits: 0
+                  exclue: false
+                - rang: 2
+                  equipe: C
+                  joues: 1
+                  points: 3
+                  buts_pour: 1
+                  buts_contre: 0
+                  difference: 1
+                  forfaits: 0
+                  exclue: false
+                - rang: 3
+                  equipe: D
+                  joues: 1
+                  points: 0
+                  buts_pour: 0
+                  buts_contre: 1
+                  difference: -1
+                  forfaits: 0
+                  exclue: false
+                - rang: 4
+                  equipe: B
+                  joues: 1
+                  points: 0
+                  buts_pour: 0
+                  buts_contre: 3
+                  difference: -3
+                  forfaits: 1
+                  exclue: false
+        "400":
+          description: Numéro de poule invalide (il n'y a que les poules 1 à 3)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erreur"
+  /resultats:
+    post:
+      summary: Saisir le score d'un match (US-02)
+      description: >
+        Réservé à l'arbitre du match, le jour du match (RM-21).
+        En attendant la réponse du client sur la connexion des utilisateurs,
+        l'arbitre est indiqué dans la demande (hypothèse).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DemandeResultat"
+      responses:
+        "201":
+          description: Résultat enregistré
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Resultat"
+        "400":
+          description: >
+            Demande refusée par une règle : score négatif, arbitre qui n'a pas arbitré ce match,
+            saisie un autre jour que celui du match (RM-21)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erreur"
+        "409":
+          description: >
+            Conflit avec l'état actuel : un résultat est déjà saisi pour ce match
+            (seul le responsable peut le corriger, RM-22)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erreur"
+  /forfaits:
+    post:
+      summary: Enregistrer le forfait d'une équipe absente (US-05)
+      description: >
+        Réservé au responsable du tournoi, toujours avec un motif (RM-22).
+        Le match est compté 0–3 contre l'équipe absente (RM-05). Au deuxième forfait,
+        l'équipe est exclue et ses matchs restants sont aussitôt comptés 0–3 (RM-06, RM-08).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DemandeForfait"
+      responses:
+        "201":
+          description: Forfait enregistré
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Forfait"
+        "400":
+          description: >
+            Demande refusée par une règle : motif absent, équipe qui ne joue pas ce match,
+            demande qui ne vient pas du responsable (RM-22)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erreur"
+        "409":
+          description: >
+            Conflit avec l'état actuel : le match a déjà un résultat saisi,
+            ou l'équipe est déjà exclue
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erreur"
+components:
+  schemas:
+    LigneClassement:
+      type: object
+      properties:
+        rang:
+          type: integer
+          example: 1
+        equipe:
+          type: string
+          example: A
+        joues:
+          type: integer
+          description: Nombre de matchs comptés dans le classement
+          example: 1
+        points:
+          type: integer
+          example: 3
+        buts_pour:
+          type: integer
+          example: 3
+        buts_contre:
+          type: integer
+          example: 0
+        difference:
+          type: integer
+          example: 3
+        forfaits:
+          type: integer
+          example: 0
+        exclue:
+          type: boolean
+          example: false
+    Erreur:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Il n'y a que 3 poules (numéros 1 à 3).
+    DemandeResultat:
+      type: object
+      required: [match, arbitre, buts_equipe1, buts_equipe2]
+      properties:
+        match:
+          type: string
+          description: Identifiant du match
+          example: P1-A-B
+        arbitre:
+          type: string
+          example: Arbitre 1
+        buts_equipe1:
+          type: integer
+          example: 2
+        buts_equipe2:
+          type: integer
+          example: 1
+    Resultat:
+      type: object
+      properties:
+        match:
+          type: string
+          example: P1-A-B
+        equipe1:
+          type: string
+          example: A
+        equipe2:
+          type: string
+          example: B
+        buts_equipe1:
+          type: integer
+          example: 2
+        buts_equipe2:
+          type: integer
+          example: 1
+        arbitre:
+          type: string
+          example: Arbitre 1
+        date:
+          type: string
+          format: date
+          example: "2026-12-05"
+    DemandeForfait:
+      type: object
+      required: [match, equipe, motif]
+      properties:
+        match:
+          type: string
+          example: P1-A-B
+        equipe:
+          type: string
+          description: Équipe absente
+          example: B
+        motif:
+          type: string
+          example: Équipe absente au coup d'envoi
+    Forfait:
+      type: object
+      properties:
+        match:
+          type: string
+          example: P1-A-B
+        equipe:
+          type: string
+          example: B
+        motif:
+          type: string
+          example: Équipe absente au coup d'envoi
+        score_compte:
+          type: string
+          description: Score compté pour le match (équipe absente en premier)
+          example: 0–3
+        forfaits_equipe:
+          type: integer
+          description: Nombre de forfaits de l'équipe après celui-ci
+          example: 1
+        equipe_exclue:
+          type: boolean
+          example: false
